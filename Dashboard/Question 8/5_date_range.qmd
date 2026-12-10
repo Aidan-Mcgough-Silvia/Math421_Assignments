@@ -1,0 +1,83 @@
+---
+title: "Strokes - dateRangeInput"
+format:
+  dashboard:
+    logo: logo.png
+server: shiny
+---
+
+```{r}
+#| context: setup
+library(shiny)
+library(tidyverse)
+library(plotly)
+library(DT)
+library(lubridate)
+df <- read_csv("Retail and wherehouse Sale.csv") |>
+  drop_na(`RETAIL SALES`) |>
+  mutate(date = make_date(YEAR, MONTH, 1), `ITEM TYPE` = factor(`ITEM TYPE`),
+    retail_activity = factor( if_else(`RETAIL SALES` > 0, "Sales recorded", "No retail sales"), levels = c("No retail sales", "Sales recorded")))
+
+# Shown instead of a plot when the inputs leave no rows
+empty_plot <- function() {plotly_empty() |>
+  layout(title = list(text = "No records match these inputs.", y = 0.5))}
+```
+
+# Plots
+
+## {.sidebar}
+
+This dataset contains retail and warehouse sales information for different products and suppliers. It includes information about product types, retail sales, retail transfers, and warehouse sales.
+
+Use the date range input below to select a period and update the graphs and data table.
+
+The dates represent monthly sales records, with each date corresponding to the first day of the recorded month.
+
+```{r}
+dateRangeInput("dates", "Date range",
+  start = min(df$date),end = max(df$date),
+  min = min(df$date),max = max(df$date))
+```
+
+## Row
+
+```{r}
+#| title: Retail sales density by item type
+plotlyOutput("p1")
+```
+
+```{r}
+#| title: Retail sales activity by item type
+plotlyOutput("p2")
+```
+
+# Data
+
+```{r}
+#| title: Data used in the plots (filtered by the inputs on the Plots page)
+DTOutput("tbl")
+```
+
+```{r}
+#| context: server
+
+filtered <- reactive({df |>
+  filter(date >= input$dates[1], date <= input$dates[2])})
+
+output$p1 <- renderPlotly({if (nrow(filtered()) == 0) return(empty_plot())
+p <- ggplot(filtered(), aes(x = `RETAIL SALES`, color = .data[["ITEM TYPE"]])) +
+  geom_density(na.rm = TRUE) 
+  ggplotly(p)
+})
+
+output$p2 <- renderPlotly({if (nrow(filtered()) == 0) return(empty_plot())
+p <- ggplot(filtered(), aes(x = .data[["ITEM TYPE"]], fill = retail_activity)) +
+  geom_bar(position = "fill")
+  ggplotly(p)
+})
+
+output$tbl <- renderDT({filtered() |>
+  select(date, YEAR, MONTH, SUPPLIER, `ITEM CODE`, `ITEM DESCRIPTION`, `ITEM TYPE`,
+    `RETAIL SALES`, `RETAIL TRANSFERS`, `WAREHOUSE SALES`) |>
+    datatable(options = list(pageLength = 10), filter = "top")})
+```

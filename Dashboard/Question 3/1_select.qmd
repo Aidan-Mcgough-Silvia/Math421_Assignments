@@ -21,7 +21,7 @@ library(plotly)
 library(DT)
 library(lubridate)
 df <- read_csv("https://bryantstats.github.io/math421/data/titanic_final.csv") |>
-  drop_na(Age, Embarked) |>
+    drop_na(Age, Embarked) |>
   mutate(date = mdy(date), Survived = factor(Survived, labels = c("No", "Yes")), Pclass = factor(Pclass))
 
 # Shown instead of a plot when the inputs leave no rows

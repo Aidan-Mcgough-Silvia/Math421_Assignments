@@ -94,7 +94,7 @@ df <- df %>% filter(yod == 18)
 
 ```{r, eval=FALSE}
                       df <- df %>%
-                select"yod", "payfix","pay_ub92","age",  
+                select("yod", "payfix","pay_ub92","age",  
                       "sex","raceethn","provider","moa", 
                       "yoa","mod","admtype", "asource" , 
                       "preopday" ,"los", "service" , "icu","ccu",    
@@ -104,7 +104,7 @@ df <- df %>% filter(yod == 18)
                       "other","patcon","bwght","total","tot" ,  
                       "ecodub92","b_wt","pt_state","diag_adm","ancilar" ,
                       "campus","er_fee","er_chrg","er_mode","obs_chrg",
-                      "obs_hour","psycchrg","nicu_day"
+                      "obs_hour","psycchrg","nicu_day")
 ```
 
 *Notice*: You may want to save the current data to your computer for easy access later. To save the data file use `write_csv(df, 'midterm.csv')`, for example. Also notice that, empty values in the data before writing to csv may turn to NAs later when you re-read the file.
@@ -151,14 +151,14 @@ dim(df_clean)
 
 ```{r}
 monthly_patients <- df_clean %>% group_by(moa) %>%
-summarise(Patient_Count = n(), .groups = "drop") %>% arrange(moa)
+summarise(Patient_Count = n()) %>% arrange(moa)
 # slice_max gives largest value in column
 # month with most
 monthly_patients %>% slice_max(Patient_Count, n = 1)
 
 # male patients by month
 male_patients <- df_clean %>% filter(sex == "1") %>% group_by(moa) %>%
-summarise(Male_Patients = n(),.groups = "drop") %>%
+summarise(Male_Patients = n()) %>%
 arrange(desc(Male_Patients))
 
 # month with most male
@@ -169,8 +169,7 @@ male_patients %>% slice_max(Male_Patients, n = 1)
 
 ```{r}
 teenage_females <- df_clean %>% filter(age >= 13, age <= 19,
-sex == "2") %>% group_by(moa) %>% summarise(Teenage_Females = n(),
-.groups = "drop") %>%arrange(desc(Teenage_Females))
+sex == "2") %>% group_by(moa) %>% summarise(Teenage_Females = n()) %>%arrange(desc(Teenage_Females))
 
 # month with most
 teenage_females %>%
@@ -192,7 +191,7 @@ october_females %>% slice_max(Female_Patients, n = 1)
 
 ```{r}
 average_age_gender <- df_clean %>% group_by(sex) %>% summarise(
-Average_Age = mean(age, na.rm = TRUE), .groups = "drop")
+Average_Age = mean(age, na.rm = TRUE))
 
 print(average_age_gender)
 
@@ -210,7 +209,7 @@ if (female_age > male_age) {print("Female patients are older on average.")} else
 
 ```{r}
 monthly_age <- df_clean %>% group_by(moa) %>% summarise(
-Average_Age = mean(age, na.rm = TRUE), .groups = "drop") %>%
+Average_Age = mean(age, na.rm = TRUE)) %>%
 arrange(desc(Average_Age))
 
 print(monthly_age)
@@ -223,7 +222,7 @@ monthly_age %>% slice_max(Average_Age, n = 1)
 
 ```{r}
 provider_charges <- df_clean %>% group_by(provider) %>% summarise(
-Total_Charges = sum(tot, na.rm = TRUE), .groups = "drop") %>%
+Total_Charges = sum(tot, na.rm = TRUE)) %>%
 arrange(desc(Total_Charges))
 
 print(provider_charges)
@@ -236,12 +235,12 @@ provider_charges %>% slice_max(Total_Charges, n = 1)
 
 ```{r}
 teenage_male_charges <- df_clean %>% filter(age >= 13, age <= 19,
-sex == "1") %>% group_by(provider) %>% summarise(Average_Charge = mean(tot, na.rm = TRUE), Patient_Count = n(), .groups = "drop") %>%
+sex == "1") %>% group_by(provider) %>% summarise(Average_Charge = mean(tot, na.rm = TRUE), Patient_Count = n()) %>%
 arrange(Average_Charge)
 
 print(teenage_male_charges)
 
-# provider with loweste
+# provider with lowest
 teenage_male_charges %>% slice_min(Average_Charge, n = 1)
 ```
 
@@ -256,7 +255,7 @@ df_clean <- df_clean %>% mutate(season = case_when(
       TRUE ~ NA_character_))
 
 # average length by season
-season_los <- df_clean %>% group_by(season) %>% summarise(   Average_LOS = mean(los, na.rm = TRUE), .groups = "drop") %>%
+season_los <- df_clean %>% group_by(season) %>% summarise(   Average_LOS = mean(los, na.rm = TRUE)) %>%
 arrange(desc(Average_LOS))
 
 print(season_los)

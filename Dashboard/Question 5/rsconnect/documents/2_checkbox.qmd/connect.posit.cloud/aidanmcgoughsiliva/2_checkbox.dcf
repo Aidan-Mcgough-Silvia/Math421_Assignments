@@ -1,0 +1,15 @@
+name: 2_checkbox
+title: 2_checkbox
+username: aidanmcgoughsiliva
+account: aidanmcgoughsiliva
+server: connect.posit.cloud
+hostUrl: https://api.connect.posit.cloud/v1
+appId: 01a2075a-229f-3461-fd8a-ae520ed81256
+bundleId:
+url: https://connect.posit.cloud/aidanmcgoughsiliva/content/01a2075a-229f-3461-fd8a-ae520ed81256
+version: 1
+quarto_version: 1.10.18
+quarto_engines: knitr
+asMultiple: FALSE
+asStatic: FALSE
+ignoredFiles: 2_checkbox.html|2_checkbox_files

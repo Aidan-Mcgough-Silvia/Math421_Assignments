@@ -1,0 +1,15 @@
+name: 5_date_range
+title: 5_date_range
+username: aidanmcgoughsilvia2
+account: aidanmcgoughsilvia2
+server: connect.posit.cloud
+hostUrl: https://api.connect.posit.cloud/v1
+appId: 01a2079a-fc58-2738-6962-00530c492b79
+bundleId:
+url: https://connect.posit.cloud/aidanmcgoughsilvia2/content/01a2079a-fc58-2738-6962-00530c492b79
+version: 1
+quarto_version: 1.10.18
+quarto_engines: knitr
+asMultiple: FALSE
+asStatic: FALSE
+ignoredFiles: 5_date_range.html|healthcare-dataset-stroke-data.csv|5_date_range_files

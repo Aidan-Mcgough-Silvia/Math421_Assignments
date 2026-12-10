@@ -1,0 +1,15 @@
+name: 6_combine
+title: 6_combine
+username: aidanmcgoughsilvia2
+account: aidanmcgoughsilvia2
+server: connect.posit.cloud
+hostUrl: https://api.connect.posit.cloud/v1
+appId: 01a2098f-5bf8-1485-dcd7-c623fd14c012
+bundleId:
+url: https://connect.posit.cloud/aidanmcgoughsilvia2/content/01a2098f-5bf8-1485-dcd7-c623fd14c012
+version: 1
+quarto_version: 1.10.18
+quarto_engines: knitr
+asMultiple: FALSE
+asStatic: FALSE
+ignoredFiles: 6_combine.html|healthcare-dataset-stroke-data.csv|q2_static.html|q2_static.qmd

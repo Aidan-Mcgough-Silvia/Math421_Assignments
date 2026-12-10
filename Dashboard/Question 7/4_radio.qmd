@@ -1,0 +1,89 @@
+---
+title: "Strokes - radioButtons"
+format:
+  dashboard:
+    logo: logo.png
+    nav-buttons:
+      - icon: github
+        href: https://github.com/bryantstats
+        aria-label: GitHub profile
+      - icon: code-slash
+        href: https://raw.githubusercontent.com/bryantstats/math421/main/assignments/final/dashboard_templates/4_radio.qmd
+        aria-label: Source code
+server: shiny
+---
+
+```{r}
+#| context: setup
+library(shiny)
+library(tidyverse)
+library(plotly)
+library(DT)
+library(lubridate)
+df <- read_csv("healthcare-dataset-stroke-data.csv") |>
+  mutate(gender = factor(gender), hypertension = factor(hypertension,
+levels = c(0, 1), labels = c("No", "Yes")),
+    stroke = factor(stroke, levels = c(0, 1), labels = c("No", "Yes")))
+
+# Shown instead of a plot when the inputs leave no rows
+empty_plot <- function() {plotly_empty() |>
+  layout(title = list(text = "No patients match these inputs.", y = 0.5))}
+```
+
+# Plots
+
+## {.sidebar}
+
+Stroke is a serious medical condition that occurs when blood flow to the brain is interrupted. Factors such as age, gender, and hypertension may be associated with stroke risk.
+
+Use the radio buttons below to select a gender and change the graphs and data table.
+
+```{r}
+radioButtons("gender", "Gender", choices = c("Female", "Male", "Other"))
+```
+
+## Row
+
+```{r}
+#| title: Age density by stroke status
+plotlyOutput("p1")
+```
+
+```{r}
+#| title: Stroke by hypertension
+plotlyOutput("p2")
+```
+
+# Data
+
+```{r}
+#| title: Data used in the plots (filtered by the inputs on the Plots page)
+DTOutput("tbl")
+```
+
+```{r}
+#| context: server
+
+filtered <- reactive({df |>
+  filter(gender == input$gender)})
+
+output$p1 <- renderPlotly({
+  if (nrow(filtered()) == 0) return(empty_plot())
+
+p <- ggplot(filtered(), aes(x = age, color = stroke)) + geom_density(na.rm = TRUE) 
+  ggplotly(p)
+})
+
+output$p2 <- renderPlotly({
+  if (nrow(filtered()) == 0) return(empty_plot())
+p <- ggplot(filtered(), aes(x = hypertension, fill = stroke)) +
+  geom_bar(position = "fill")
+  ggplotly(p)
+})
+
+output$tbl <- renderDT({filtered() |>
+  select(age, gender, hypertension, heart_disease, avg_glucose_level, bmi,
+    smoking_status, stroke) |>
+  datatable(options = list(pageLength = 10), filter = "top")
+})
+```

@@ -1,0 +1,431 @@
+---
+title: "Retail and Warehouse Sales Dashboard"
+format:
+  dashboard:
+    logo: logo.png
+    nav-buttons:
+      - icon: linkedin
+        href: https://github.com/bryantstats
+        aria-label: GitHub profile
+      - icon: code-slash
+        href: https://raw.githubusercontent.com/bryantstats/math421/main/assignments/final/dashboard_templates/6_combine.qmd
+        aria-label: Source code
+server: shiny
+---
+
+```{r}
+#| context: setup
+library(shiny)
+library(tidyverse)
+library(plotly)
+library(DT)
+library(lubridate)
+df <- read_csv("Retail and wherehouse Sale.csv") |>
+  mutate(
+    SUPPLIER = replace_na(SUPPLIER, "Unknown"),
+    `RETAIL SALES` = replace_na(`RETAIL SALES`, 0),
+    DATE = as.Date(paste(YEAR, MONTH, "01", sep = "-")),
+    `ITEM TYPE` = factor(`ITEM TYPE`),
+    retail_activity = factor(
+      if_else(
+        `RETAIL SALES` > 0,
+        "Sales recorded",
+        "No retail sales"
+      ),
+      levels = c("No retail sales", "Sales recorded")
+    )
+  )
+
+item_types <- sort(unique(df$`ITEM TYPE`))
+
+top_suppliers <- df |>
+  count(SUPPLIER, sort = TRUE) |>
+  slice_head(n = 15) |>
+  pull(SUPPLIER)
+
+empty_plot <- function() {
+  plotly_empty() |>
+    layout(
+      title = list(
+        text = "No records match these inputs.",
+        y = 0.5
+      )
+    )
+}
+```
+
+# Plots
+
+## {.sidebar}
+
+This dashboard explores retail and warehouse sales data from 2020. It provides information about product categories, suppliers, retail sales, retail transfers, and warehouse sales.
+
+The dashboard allows you to compare sales activity across different item types and suppliers. Use the inputs below to filter the data and update the graphs.
+
+```{r}
+tags$img(src = knitr::image_uri("retail_warehouse.png"), width = "100%")
+tags$img(src = knitr::image_uri("logo.png"), width = "100%")
+```
+
+The dataset contains 30,000 product sales records across 9 variables. Wine is the most frequently recorded item category.
+
+Use the filters below to explore the data for different time periods and product categories.
+
+
+```{r}
+selectInput(
+  "supplier",
+  "Select Supplier",
+  choices = c("All Suppliers", top_suppliers),
+  selected = "All Suppliers"
+)
+```
+
+```{r}
+checkboxGroupInput(
+  "item_types",
+  "Select Item Types",
+  choices = item_types,
+  selected = item_types
+)
+```
+
+```{r}
+sliderInput(
+  "warehouse_range",
+  "Warehouse Sales Range",
+  min = 0,
+  max = max(df$`WAREHOUSE SALES`),
+  value = c(0, max(df$`WAREHOUSE SALES`)),
+  step = 1000
+)
+```
+
+```{r}
+radioButtons(
+  "sales_measure",
+  "Select Sales Measure",
+  choices = c(
+    "Retail Sales" = "RETAIL SALES",
+    "Retail Transfers" = "RETAIL TRANSFERS",
+    "Warehouse Sales" = "WAREHOUSE SALES"
+  ),
+  selected = "RETAIL SALES"
+)
+```
+
+```{r}
+dateRangeInput(
+  "date_range",
+  "Select Date Range",
+  start = min(df$DATE),
+  end = max(df$DATE),
+  min = min(df$DATE),
+  max = max(df$DATE)
+)
+```
+
+## Row 
+
+```{r}
+#| title: Sales Distribution by Item Type
+
+plotlyOutput("p1")
+```
+
+```{r}
+#| title: Retail Sales Activity by Item Type
+
+plotlyOutput("p2")
+```
+
+# Value Boxes
+
+## Grid
+
+```{r}
+#| content: valuebox
+#| title: "Total Suppliers"
+
+list(
+  icon = "building",
+  color = "primary",
+  value = n_distinct(df$SUPPLIER)
+)
+```
+
+```{r}
+#| content: valuebox
+#| title: "Item Categories"
+
+list(
+  icon = "tags",
+  color = "info",
+  value = n_distinct(df$`ITEM TYPE`)
+)
+```
+
+```{r}
+#| content: valuebox
+#| title: "Retail Sales"
+
+list(
+  icon = "cart",
+  color = "success",
+  value = round(sum(df$`RETAIL SALES`, na.rm = TRUE), 2)
+)
+```
+
+```{r}
+#| content: valuebox
+#| title: "Warehouse Sales"
+
+list(
+  icon = "box",
+  color = "warning",
+  value = round(sum(df$`WAREHOUSE SALES`, na.rm = TRUE), 2)
+)
+```
+
+# Sales Analysis
+
+## Column {.tabset}
+
+```{r}
+#| title: Retail vs Warehouse Sales
+
+plotlyOutput("p3")
+```
+
+```{r}
+#| title: Top Suppliers by Warehouse Sales
+
+plotlyOutput("p4")
+```
+
+```{r}
+#| title: Sales Measure Distribution
+
+plotlyOutput("p5")
+```
+
+# Data
+
+```{r}
+#| title: Retail and Warehouse Sales Data (filtered by the inputs)
+
+DTOutput("tbl")
+```
+
+```{r}
+#| context: server
+
+filtered <- reactive({
+
+  data <- df |>
+    filter(
+      DATE >= input$date_range[1],
+      DATE <= input$date_range[2],
+      `ITEM TYPE` %in% input$item_types,
+      `WAREHOUSE SALES` >= input$warehouse_range[1],
+      `WAREHOUSE SALES` <= input$warehouse_range[2]
+    )
+
+  if (input$supplier != "All Suppliers") {
+    data <- data |>
+      filter(SUPPLIER == input$supplier)
+  }
+
+  data
+})
+
+
+# Graph 1: Total Sales by Item Type
+output$p1 <- renderPlotly({
+  if (nrow(filtered()) == 0) return(empty_plot())
+
+  summary_data <- filtered() |>
+    group_by(`ITEM TYPE`) |>
+    summarise(
+      Total_Sales = sum(
+        .data[[input$sales_measure]],
+        na.rm = TRUE
+      ),
+      .groups = "drop"
+    )
+
+  p <- ggplot(
+    summary_data,
+    aes(
+      x = reorder(`ITEM TYPE`, Total_Sales),
+      y = Total_Sales,
+      fill = `ITEM TYPE`
+    )
+  ) +
+    geom_col() +
+    coord_flip() +
+    labs(
+      title = "Total Sales by Item Type",
+      x = "Item Type",
+      y = paste("Total", input$sales_measure)
+    ) +
+    theme_minimal() +
+    theme(legend.position = "none")
+
+  ggplotly(p)
+})
+
+# Graph 2: Retail Sales Activity by Item Type
+
+output$p2 <- renderPlotly({
+
+  if (nrow(filtered()) == 0) return(empty_plot())
+
+  p <- ggplot(
+    filtered(),
+    aes(
+      x = `ITEM TYPE`,
+      fill = retail_activity
+    )
+  ) +
+    geom_bar(position = "fill") +
+    labs(
+      x = "Item Type",
+      y = "Proportion",
+      fill = "Retail Activity"
+    )
+
+  ggplotly(p)
+})
+
+
+# Graph 3: Retail vs Warehouse Sales
+
+output$p3 <- renderPlotly({
+
+  if (nrow(filtered()) == 0) return(empty_plot())
+
+  p <- ggplot(
+    filtered(),
+    aes(
+      x = `RETAIL SALES`,
+      y = `WAREHOUSE SALES`,
+      color = `ITEM TYPE`
+    )
+  ) +
+    geom_point(alpha = 0.5) +
+    labs(
+      x = "Retail Sales",
+      y = "Warehouse Sales",
+      color = "Item Type"
+    )
+
+  ggplotly(p)
+})
+
+
+# Graph 4: Top Suppliers
+
+output$p4 <- renderPlotly({
+
+  if (nrow(filtered()) == 0) return(empty_plot())
+
+  supplier_sales <- filtered() |>
+    group_by(SUPPLIER) |>
+    summarise(
+      Sales = sum(`WAREHOUSE SALES`, na.rm = TRUE),
+      .groups = "drop"
+    ) |>
+    slice_max(Sales, n = 10)
+
+  p <- ggplot(
+    supplier_sales,
+    aes(
+      x = reorder(SUPPLIER, Sales),
+      y = Sales
+    )
+  ) +
+    geom_col(fill = "steelblue") +
+    coord_flip() +
+    labs(
+      x = "Supplier",
+      y = "Warehouse Sales"
+    )
+
+  ggplotly(p)
+})
+
+
+# Graph 5: Sales Measure Distribution
+
+# Graph 5: Sales Distribution by Item Type
+output$p5 <- renderPlotly({
+
+  if (nrow(filtered()) == 0) return(empty_plot())
+
+  p <- ggplot(
+    filtered(),
+    aes(
+      x = `ITEM TYPE`,
+      y = .data[[input$sales_measure]],
+      fill = `ITEM TYPE`
+    )
+  ) +
+    geom_boxplot(
+      outlier.alpha = 0.15,
+      na.rm = TRUE
+    ) +
+    scale_y_continuous(
+      trans = scales::pseudo_log_trans()
+    ) +
+    coord_flip() +
+    labs(
+      title = "Sales Distribution by Item Type",
+      x = "Item Type",
+      y = input$sales_measure
+    ) +
+    theme_minimal() +
+    theme(legend.position = "none")
+
+  ggplotly(p)
+})
+
+
+# Interactive Data Table
+
+output$tbl <- renderDT({
+
+  filtered() |>
+    select(
+      DATE,
+      YEAR,
+      MONTH,
+      SUPPLIER,
+      `ITEM CODE`,
+      `ITEM DESCRIPTION`,
+      `ITEM TYPE`,
+      `RETAIL SALES`,
+      `RETAIL TRANSFERS`,
+      `WAREHOUSE SALES`
+    ) |>
+    datatable(
+      options = list(pageLength = 10),
+      filter = "top"
+    )
+})
+```
+
+# About 
+
+::: {.card title="About this dashboard"}
+
+This dashboard was created using retail and warehouse sales data from 2020. The dataset contains 30,000 observations and 9 variables, with each observation representing a product sales record.
+
+The dashboard examines retail sales, retail transfers, and warehouse sales across different suppliers and item categories. The graphs allow users to compare retail and warehouse sales, examine sales distributions, and identify suppliers with the highest warehouse sales.
+
+Wine is the most frequently recorded item type, accounting for 18,680 observations. Total retail sales are approximately 208,187, while total warehouse sales are approximately 822,931. Retail transfers total approximately 197,822.
+
+One limitation of the dataset is that it only contains records for January, March, July, and September 2020. Therefore, the monthly sales graphs do not represent a complete monthly trend throughout the year.
+
+:::
+
