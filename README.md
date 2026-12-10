@@ -28,3 +28,6 @@
 
 [Midterm](midterm_tab.html)
 [Midterm Presentation](midterm_presentation_split_images.html)
+
+[Dashboard 1](Question 1.html)
+[Dashboard 2](q2_static.html)

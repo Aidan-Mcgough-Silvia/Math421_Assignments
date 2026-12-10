@@ -123,11 +123,18 @@ df %>% ggplot()+geom_bar(mapping=aes(x=Pclass, fill=Survived), position = 'fill'
 df %>% ggplot() + geom_point(aes(x=Fare, y=Pclass, color = Embarked))
 ```
 
+create a graph showing survival rate of passengers where one bar is fare greater than the median and one is less than or equal to the median where the overall fare data is split into a categorical variable
+
 ```{r}
-dfmedian <- median(df$Fare)
-df %>% filter(Fare > dfm
-              edian)
-filtered_data <- filter(df$Sex, Fare > dfmedian)
-df$Survived <- as.factor(df$Survived)
-df %>% ggplot()+geom_bar(mapping=aes(x=Sex, fill=Survived), position = 'fill')
+dfmedian <- median(df$Fare, na.rm = TRUE)
+
+df_plot <- df %>% mutate(FareGroup = ifelse(Fare > dfmedian,       "Above Median", "Median or Below"), Survived = as.factor(Survived))
+
+ggplot(df_plot, aes(x = FareGroup, fill = Survived)) + geom_bar(position = "fill")
+```
+
+```{r}
+df_age <- df %>% mutate(AgeGroup = ifelse(Age < 20 & Age > 12, "Teenager", "Adult"), Sex = as.factor(Sex))
+
+ggplot(df_age, aes(x = AgeGroup, fill = Sex)) + geom_bar(position = "fill")
 ```
