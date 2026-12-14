@@ -1,0 +1,87 @@
+---
+title: "Lawn mower-related ER visits"
+subtitle: "NEISS analysis | 2019–2025"
+author: "Aidan McGough-Silvia"
+format:
+  revealjs:
+    theme: simple
+    slide-number: true
+    embed-resources: true
+    transition: none
+    width: 1280
+    height: 800
+---
+
+## What is NEISS?
+
+- National Electronic Injury Surveillance System
+- Monitors injuries associated with consumer products and activities
+- A sample is taken from a limited number of hospitals which is then used to estimate national data
+
+## My topic: lawn mowers
+
+- Thought it would be interesting.
+- Checked all three product columns and combined the yearly files.
+- 10,751 sampled visits; approximately 533,368 estimated visits.
+
+## Annual visits peaked in 2024
+
+![](graph_2.png){height="490px"}
+
+2024 reached over 90,000 estimated visits, up from about 70,400. Visits declined in 2025 but remained above 2019–2023 levels.
+
+## Which diagnoses were common in 2024?
+
+![](graph_3.png){height="490px"}
+
+Other/not stated was the largest category. Lacerations and fractures were the leading specifically named diagnoses.
+
+## Diagnosis shares remained broadly similar
+
+![](graph_4.png){height="490px"}
+
+No single named diagnosis shows a large shift that clearly explains the 2024 peak.
+
+## Which mower types appeared in 2024?
+
+![](graph_5.png){height="490px"}
+
+Unspecified lawn mowers make up majority. Riding power mowers were the largest specifically identified type.
+
+## Mower type shares changed over time
+
+![](graph_6.png){height="490px"}
+
+No specific mower type shows a large shift that clearly explains the 2024 peak.
+
+## Visits were concentrated in warmer months
+
+![](graph_7.png){height="490px"}
+
+Summer months make up the vast majority of visits and visits fall during colder months.
+
+## Body parts affected vary by age
+
+![](graph_8.png){height="490px"}
+
+Finger injuries account for about one-fifth of visits among ages 15–24. Face and head stand out for ages 0–4.
+
+## Who is hurt and where?
+
+- Male: 79.2%; female: 20.8%.
+- Home: 74.6%; location not recorded: 23.6%.
+- 16.1% of visits ended in admission, transfer or observation.
+
+## Data-cleaning challenge
+
+- Importing the files produced parsing and numeric-conversion warnings.
+- Converted dates and weights, then filtered rows missing either value.
+- Converted infant age codes from months to years.
+- Used lookup joins to translate codes into readable labels.
+- Checked that joins preserved the row count in the 2025 data.
+
+## Conclusions and limitations
+
+- 2024 was the peak year; visits were concentrated in warmer months.
+- Diagnosis and mower-type shares do not establish why the peak occurred.
+- Unspecified categories limit interpretation.

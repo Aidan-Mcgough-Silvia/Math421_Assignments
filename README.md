@@ -33,3 +33,4 @@
 [Dashboard 2](q2_static.html)
 
 [Final](final_project_lawn_mowers.html)
+[Final Presentation](lawn_mower_slides.html)
