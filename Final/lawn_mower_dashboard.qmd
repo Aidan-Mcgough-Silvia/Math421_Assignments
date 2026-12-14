@@ -1,0 +1,215 @@
+---
+title: "Lawn Mower Injury Dashboard"
+format:
+  dashboard:
+    embed-resources: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+library(tidyverse)
+library(plotly)
+library(DT)
+library(lubridate)
+library(scales)
+
+df <- read_rds("topic.rds")
+```
+
+# Overview
+
+## {.sidebar}
+
+This dashboard examines lawn mower-related emergency room visits in the United States from 2019 to 2025 using NEISS data.
+
+- Estimated ER visits peaked in 2024 at 93,027.
+- July had the highest average monthly estimate.
+- Males accounted for approximately 79.2% of estimated visits.
+- Approximately 16.1% of visits with classified outcomes ended in admission, transfer or observation.
+
+Each row represents one recorded ER visit. The weight of each case is used to calculate national estimates.
+
+## Row {height=20%}
+
+```{r}
+#| content: valuebox
+#| title: "Estimated ER Visits"
+list(
+  icon = "hospital",
+  color = "primary",
+  value = comma(sum(df$Weight), accuracy = 1)
+)
+```
+
+```{r}
+#| content: valuebox
+#| title: "Recorded Cases"
+list(
+  icon = "clipboard-data",
+  color = "info",
+  value = comma(nrow(df))
+)
+```
+
+```{r}
+#| content: valuebox
+#| title: "Admission Percentage"
+admission_data <- df |>
+  filter(!is.na(admitted))
+
+admission_percent <- 100 * sum(admission_data$Weight[admission_data$admitted == "yes"]) /
+  sum(admission_data$Weight)
+
+list(
+  icon = "heart-pulse",
+  color = "success",
+  value = paste0(round(admission_percent, 1), "%")
+)
+```
+
+## Row
+
+```{r}
+#| title: Estimated ER visits peaked in 2024
+annual <- df |>
+  group_by(year) |>
+  summarise(estimate = sum(Weight), .groups = "drop")
+
+p <- ggplot(annual, aes(x = year, y = estimate)) +
+  geom_line() +
+  geom_point() +
+  scale_x_continuous(breaks = 2019:2025) +
+  scale_y_continuous(labels = comma) +
+  labs(x = "Year", y = "Estimated ER visits",
+       caption = "Source: CPSC NEISS, 2019–2025")
+
+ggplotly(p)
+```
+
+```{r}
+#| title: July has the highest monthly average
+monthly <- df |>
+  group_by(month) |>
+  summarise(estimate = sum(Weight) / 7, .groups = "drop")
+
+p <- ggplot(monthly, aes(x = month, y = estimate)) +
+  geom_col() +
+  scale_y_continuous(labels = comma) +
+  labs(x = "Month", y = "Average annual estimated ER visits",
+       caption = "Source: CPSC NEISS, 2019–2025")
+
+ggplotly(p)
+```
+
+# Injury Analysis
+
+## Column {.tabset}
+
+```{r}
+#| title: Most common diagnoses in 2024
+injuries <- df |>
+  filter(year == 2024) |>
+  group_by(diagnosis) |>
+  summarise(estimate = sum(Weight), .groups = "drop") |>
+  slice_max(estimate, n = 10, with_ties = FALSE)
+
+p <- ggplot(injuries, aes(x = reorder(diagnosis, estimate), y = estimate)) +
+  geom_col() +
+  coord_flip() +
+  scale_y_continuous(labels = comma) +
+  labs(x = "Diagnosis", y = "Estimated ER visits",
+       caption = "Source: CPSC NEISS, 2024")
+
+ggplotly(p)
+```
+
+```{r}
+#| title: Diagnosis proportions remain relatively consistent
+injury_year <- df |>
+  mutate(diagnosis = fct_lump_n(as.factor(diagnosis), n = 5, w = Weight)) |>
+  group_by(year, diagnosis) |>
+  summarise(estimate = sum(Weight), .groups = "drop") |>
+  group_by(year) |>
+  mutate(proportion = estimate / sum(estimate)) |>
+  ungroup()
+
+p <- ggplot(injury_year, aes(x = factor(year), y = proportion, fill = diagnosis)) +
+  geom_col() +
+  scale_y_continuous(labels = percent) +
+  labs(x = "Year", y = "Percentage of estimated ER visits", fill = "Diagnosis",
+       caption = "Source: CPSC NEISS, 2019–2025")
+
+ggplotly(p)
+```
+
+```{r}
+#| title: Finger injuries stand out among ages 15–24
+body <- df |>
+  filter(!is.na(age_group)) |>
+  mutate(body_part = replace_na(as.character(body_part), "Not recorded")) |>
+  group_by(age_group, body_part) |>
+  summarise(estimate = sum(Weight), .groups = "drop") |>
+  group_by(age_group) |>
+  mutate(percent = 100 * estimate / sum(estimate)) |>
+  ungroup()
+
+p <- ggplot(body, aes(x = age_group, y = body_part, fill = percent)) +
+  geom_tile() +
+  scale_fill_viridis_c() +
+  labs(x = "Age group", y = "Body part", fill = "Percent",
+       caption = "Source: CPSC NEISS, 2019–2025")
+
+ggplotly(p)
+```
+
+```{r}
+#| title: Home is the most common recorded injury location
+locations <- df |>
+  mutate(location = replace_na(as.character(location), "Not recorded")) |>
+  group_by(location) |>
+  summarise(estimate = sum(Weight), .groups = "drop")
+
+p <- ggplot(locations, aes(x = reorder(location, estimate), y = estimate)) +
+  geom_col() +
+  coord_flip() +
+  scale_y_continuous(labels = comma) +
+  labs(x = "Location", y = "Estimated ER visits",
+       caption = "Source: CPSC NEISS, 2019–2025")
+
+ggplotly(p)
+```
+
+# Data
+
+```{r}
+#| title: Five most common diagnoses (2019–2025)
+diagnoses <- df |>
+  group_by(diagnosis) |>
+  summarise(estimate = sum(Weight), .groups = "drop") |>
+  mutate(percent = 100 * estimate / sum(estimate)) |>
+  slice_max(estimate, n = 5, with_ties = FALSE) |>
+  arrange(desc(estimate)) |>
+  mutate(estimate = round(estimate), percent = round(percent, 1))
+
+datatable(
+  diagnoses,
+  colnames = c("Diagnosis", "Estimated ER visits", "Percent"),
+  rownames = FALSE,
+  options = list(pageLength = 5, dom = "t")
+)
+```
+
+# About
+
+::: {.card title="About this dashboard"}
+
+This dashboard uses NEISS lawn mower-related emergency room visits from 2019 to 2025. National estimates are calculated by summing the weights of the recorded cases.
+
+The admission percentage value box uses the same calculation as Question 18 of the notebook: the sum of weights for visits classified as admitted, transferred or held for observation divided by the sum of weights for all visits with a classified admission outcome.
+
+The data only includes emergency room visits and does not measure the risk of using a lawn mower. Product involvement does not necessarily mean that the product caused the injury. Some diagnoses and product types are not specified.
+
+:::

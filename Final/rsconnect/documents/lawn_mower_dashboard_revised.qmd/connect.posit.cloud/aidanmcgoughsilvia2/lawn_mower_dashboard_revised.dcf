@@ -1,0 +1,12 @@
+name: lawn_mower_dashboard_revised
+title: lawn_mower_dashboard_revised
+username: aidanmcgoughsilvia2
+account: aidanmcgoughsilvia2
+server: connect.posit.cloud
+hostUrl: https://api.connect.posit.cloud/v1
+appId: 01a27586-672c-e195-905c-3c68caa23e01
+bundleId:
+url: https://connect.posit.cloud/aidanmcgoughsilvia2/content/01a27586-672c-e195-905c-3c68caa23e01
+version: 1
+asMultiple: FALSE
+asStatic: TRUE
