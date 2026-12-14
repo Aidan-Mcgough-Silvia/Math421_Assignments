@@ -1,0 +1,348 @@
+---
+title: "NEISS Final Project: Bicycle-Related ER Visits"
+format: html
+---
+
+```{r}
+library(tidyverse)
+library(lubridate)
+
+df <- read_tsv("neiss2025.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  mutate(Weight = as.numeric(Weight))
+```
+
+# Part 1: Understand the Data
+
+## Question 1: Dates
+
+```{r}
+df <- df %>%
+  mutate(date = mdy(Treatment_Date),
+         month = month(date, label = TRUE),
+         weekday = wday(date, label = TRUE))
+
+df <- df %>% filter(!is.na(date), !is.na(Weight))
+```
+
+## Question 2: Age
+
+```{r}
+df <- df %>%
+  mutate(Age = as.numeric(Age),
+         age = case_when(Age == 0 ~ NA_real_,
+                         Age > 200 ~ (Age - 200) / 12,
+                         TRUE ~ Age))
+
+df <- df %>%
+  mutate(age_group = cut(age, breaks = c(-Inf, 4, 14, 24, 44, 64, Inf),
+                         labels = c("0-4", "5-14", "15-24", "25-44", "45-64", "65+")))
+```
+
+## Question 3: Labels
+
+```{r}
+# import tables
+body_lab <- read_csv("body_part.csv", col_types = cols(.default = "c"))
+sex_lab <- read_csv("sex.csv", col_types = cols(.default = "c"))
+diag_lab <- read_csv("diagnosis.csv", col_types = cols(.default = "c"))
+disp_lab <- read_csv("disposition.csv", col_types = cols(.default = "c"))
+loc_lab <- read_csv("location.csv", col_types = cols(.default = "c"))
+# match datasets
+nrow(df)
+df <- df %>% left_join(body_lab, by = "Body_Part")
+df <- df %>% left_join(sex_lab, by = "Sex")
+df <- df %>% left_join(diag_lab, by = "Diagnosis")
+df <- df %>% left_join(disp_lab, by = "Disposition")
+df <- df %>% left_join(loc_lab, by = "Location")
+# double check rows
+nrow(df)
+# check matches
+df %>% select(Body_Part, body_part, Sex, sex, Diagnosis, diagnosis,
+              Disposition, disposition, Location, location) %>% head()
+```
+
+## Question 4: Hidden missing values
+
+```{r}
+df <- df %>%
+  mutate(sex = na_if(sex, "Not recorded"),
+         Race = na_if(Race, "0"),
+         location = na_if(location, "Not recorded"),
+         disposition = na_if(disposition, "Not recorded"),
+         body_part = na_if(body_part, "Not recorded"))
+```
+
+## Question 5: Weights
+
+```{r}
+sum(df$Weight)
+```
+
+## Question 6: Month
+
+```{r}
+# visits by month
+df %>% group_by(month) %>%
+  summarise(estimate = sum(Weight)) %>% arrange(desc(estimate)) %>% slice_max(estimate, n = 1)
+```
+
+## Question 7: Products per visit
+
+```{r}
+# 1=true
+df %>%
+  mutate(n_products = (Product_1 != "0") + (Product_2 != "0") + (Product_3 != "0")) %>%
+  count(n_products) %>% mutate(percent = 100 * n / sum(n))
+```
+
+## 2.1 Choose Your Topic
+
+Bicycle-related ER visits, including mountain bicycles and e-bikes, 2019–2025.
+
+## 2.2 Get Your Topic's Data
+
+### Question 8: Product codes
+
+```{r}
+products <- read_csv("products.csv", col_types = cols(.default = "c"))
+products %>% filter(str_detect(product, "[Bb]icycl"))
+codes <- c("5033", "5040", "5045")
+```
+
+### Question 9: Filter each year and combine
+
+Download the 2019–2024 TSV files from the [assignment page](https://bryantstats.github.io/math421/assignments/final_project.html) and place them beside this notebook before rendering.
+
+```{r}
+d19 <- read_tsv("neiss2019.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+d20 <- read_tsv("neiss2020.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+d21 <- read_tsv("neiss2021.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+d22 <- read_tsv("neiss2022.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+d23 <- read_tsv("neiss2023.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+d24 <- read_tsv("neiss2024.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+d25 <- read_tsv("neiss2025.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+topic <- bind_rows(d19, d20, d21, d22, d23, d24, d25)
+```
+
+### Question 10: Clean the data
+
+```{r}
+topic <- topic %>% mutate(Weight = as.numeric(Weight))
+
+topic <- topic %>%
+  mutate(date = mdy(Treatment_Date),
+         month = month(date, label = TRUE),
+         weekday = wday(date, label = TRUE))
+
+topic <- topic %>% filter(!is.na(date), !is.na(Weight))
+
+topic <- topic %>%
+  mutate(Age = as.numeric(Age),
+         age = case_when(Age == 0 ~ NA_real_,
+                         Age > 200 ~ (Age - 200) / 12,
+                         TRUE ~ Age))
+
+topic <- topic %>%
+  mutate(age_group = cut(age, breaks = c(-Inf, 4, 14, 24, 44, 64, Inf),
+                         labels = c("0-4", "5-14", "15-24", "25-44", "45-64", "65+")))
+
+topic <- topic %>% left_join(body_lab, by = "Body_Part")
+topic <- topic %>% left_join(sex_lab, by = "Sex")
+topic <- topic %>% left_join(diag_lab, by = "Diagnosis")
+topic <- topic %>% left_join(disp_lab, by = "Disposition")
+topic <- topic %>% left_join(loc_lab, by = "Location")
+
+topic <- topic %>%
+  mutate(sex = na_if(sex, "Not recorded"),
+         Race = na_if(Race, "0"),
+         location = na_if(location, "Not recorded"),
+         disposition = na_if(disposition, "Not recorded"),
+         body_part = na_if(body_part, "Not recorded"))
+
+topic <- topic %>%
+  mutate(year = year(date),
+         admitted = case_when(Disposition %in% c("2", "4", "5") ~ "yes",
+                              Disposition == "1" ~ "no"))
+```
+
+### Question 11: Check
+
+```{r}
+sum(topic$admitted == "yes", na.rm = TRUE)
+```
+
+### Question 12: Save
+
+```{r}
+write_rds(topic, "topic.rds")
+```
+
+## 2.3 Data Wrangling and Calculation
+
+```{r}
+topic <- read_rds("topic.rds")
+```
+
+### Question 13: Over the years
+
+```{r}
+annual <- topic %>% group_by(year) %>%
+  summarise(cases = n(), estimate = sum(Weight))
+annual
+```
+
+### Question 14: Sex
+
+```{r}
+sex_summary <- topic %>% group_by(sex) %>%
+  summarise(estimate = sum(Weight)) %>%
+  mutate(percent = 100 * estimate / sum(estimate))
+sex_summary
+```
+
+### Question 15: Diagnosis
+
+```{r}
+top_diag <- topic %>% group_by(diagnosis) %>%
+  summarise(estimate = sum(Weight)) %>%
+  mutate(percent = 100 * estimate / sum(estimate)) %>%
+  slice_max(estimate, n = 5)
+top_diag
+```
+
+### Question 16: Location
+
+```{r}
+location_summary <- topic %>% group_by(location) %>%
+  summarise(estimate = sum(Weight)) %>%
+  mutate(percent = 100 * estimate / sum(estimate))
+location_summary
+```
+
+### Question 17: Time
+
+```{r}
+monthly <- topic %>% group_by(month) %>%
+  summarise(estimate = sum(Weight) / 7)
+monthly %>% arrange(desc(estimate))
+```
+
+### Question 18: Admission
+
+```{r}
+rate <- topic %>% filter(!is.na(admitted)) %>%
+  summarise(percent = 100 * sum(Weight[admitted == "yes"]) / sum(Weight))
+rate
+```
+
+### Question 19: Summary
+
+Write your own paragraph using the results of Questions 13–18, as required by the assignment.
+
+## 2.4 Visualization
+
+### Question 20: Annual trend
+
+```{r}
+p20 <- ggplot(annual, aes(year, estimate)) + geom_line() + geom_point() +
+  scale_y_continuous(labels=scales::comma) + scale_x_continuous(breaks=2019:2025) +
+  labs(title=paste('Estimated ER visits peaked in', annual$year[which.max(annual$estimate)]), x='Year', y='Estimated ER visits', caption="Source: CPSC NEISS, 2019–2025")
+p20
+```
+
+### Question 21: Season
+
+```{r}
+p21 <- ggplot(monthly, aes(month, estimate)) + geom_col() + scale_y_continuous(labels=scales::comma) +
+  labs(title=paste(monthly$month[which.max(monthly$estimate)], 'has the highest monthly average'), x='Month', y='Average annual estimated ER visits', caption="Source: CPSC NEISS, 2019–2025")
+p21
+```
+
+### Question 22: Age by sex
+
+```{r}
+ages <- topic %>% filter(sex %in% c('Male','Female'), !is.na(age))
+peak_age <- ages %>% mutate(bin=5*floor(age/5)) %>% group_by(bin) %>% summarise(estimate=sum(Weight)) %>% slice_max(estimate,n=1,with_ties=FALSE)
+p22 <- ggplot(ages, aes(age, weight=Weight)) + geom_histogram(binwidth=5, boundary=0) + facet_wrap(~sex,ncol=1) + scale_y_continuous(labels=scales::comma) +
+  labs(title=paste0('Ages ',peak_age$bin,'–',peak_age$bin+4,' lead overall among recorded sexes'), x='Age (years)', y='Estimated ER visits', caption="Source: CPSC NEISS, 2019–2025")
+p22
+```
+
+### Question 23: Age group and body part
+
+```{r}
+heat <- topic %>% filter(!is.na(age_group)) %>% mutate(body_part=replace_na(body_part,'Not recorded')) %>%
+  group_by(age_group,body_part) %>% summarise(estimate=sum(Weight),.groups='drop_last') %>% mutate(percent=100*estimate/sum(estimate)) %>% ungroup()
+peak_heat <- slice_max(heat,percent,n=1,with_ties=FALSE)
+p23 <- ggplot(heat,aes(age_group,body_part,fill=percent)) + geom_tile() + scale_fill_viridis_c() +
+  labs(title=paste(peak_heat$body_part,'has the largest within-age share (',peak_heat$age_group,')'),x='Age group',y='Body part',fill='Percent',caption="Source: CPSC NEISS, 2019–2025")
+p23
+```
+
+### Question 24: Diagnosis by age group
+
+```{r}
+diag_age <- topic %>% filter(!is.na(age_group)) %>% mutate(diagnosis=fct_lump_n(factor(replace_na(diagnosis,'Not recorded')),5,w=Weight)) %>%
+  group_by(age_group,diagnosis) %>% summarise(estimate=sum(Weight),.groups='drop')
+p24 <- ggplot(diag_age,aes(age_group,estimate,fill=diagnosis)) + geom_col(position='fill') + scale_y_continuous(labels=scales::percent) +
+  labs(title=paste(top_diag$diagnosis[1],'leads overall; diagnosis mix varies by age'),x='Age group',y='Share of estimated ER visits',fill='Diagnosis',caption="Source: CPSC NEISS, 2019–2025")
+p24
+```
+
+### Question 25: Admission by age and sex
+
+```{r}
+adm_age <- topic %>% filter(!is.na(admitted),!is.na(age_group),sex %in% c('Male','Female')) %>% group_by(age_group,sex) %>%
+  summarise(percent=100*sum(Weight[admitted=='yes'])/sum(Weight),.groups='drop')
+peak_adm <- slice_max(adm_age,percent,n=1,with_ties=FALSE)
+p25 <- ggplot(adm_age,aes(age_group,percent,fill=sex)) + geom_col(position='dodge') +
+  labs(title=paste(peak_adm$sex,'ages',peak_adm$age_group,'have the highest admission share'),x='Age group',y='Admission percentage',fill='Sex',caption="Source: CPSC NEISS, 2019–2025")
+p25
+```
+
+### Question 26: Location by sex
+
+```{r}
+loc_sex <- topic %>% filter(sex %in% c('Male','Female')) %>% mutate(location=replace_na(location,'Not recorded')) %>% group_by(sex,location) %>% summarise(estimate=sum(Weight),.groups='drop')
+peak_loc <- slice_max(loc_sex,estimate,n=1,with_ties=FALSE)
+p26 <- ggplot(loc_sex,aes(estimate,reorder(location,estimate))) + geom_col() + facet_wrap(~sex) + scale_x_continuous(labels=scales::comma) +
+  labs(title=paste(peak_loc$location,'leads the location-by-sex counts'),x='Estimated ER visits',y='Location',caption="Source: CPSC NEISS, 2019–2025")
+p26
+```
+
+### Question 27: Other products
+
+```{r}
+topic_long <- topic %>% pivot_longer(c(Product_1,Product_2,Product_3),names_to='slot',values_to='Product') %>%
+  filter(!is.na(Product),Product!='0',!Product %in% codes) %>% left_join(products,by='Product')
+other <- topic_long %>% group_by(product) %>% summarise(estimate=sum(Weight),.groups='drop') %>% slice_max(estimate,n=10,with_ties=FALSE)
+p27 <- ggplot(other,aes(estimate,reorder(product,estimate))) + geom_col() + scale_x_continuous(labels=scales::comma) +
+  labs(title=paste(str_trunc(other$product[which.max(other$estimate)],55),'leads other products'),x='Estimated ER visits',y='Other product',caption="Source: CPSC NEISS, 2019–2025")
+p27
+```
+
+## 2.5 Dashboard (Question 28)
+
+Render `bicycle_dashboard_simple.qmd` after this notebook. Its admission percentage matches Question 18 (`r round(rate$percent, 2)`%).

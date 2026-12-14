@@ -1,0 +1,486 @@
+---
+title: "NEISS Final Project: Lawn Mower-Related ER Visits"
+format: html
+---
+
+```{r}
+library(tidyverse)
+library(lubridate)
+
+df <- read_tsv("neiss2025.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  mutate(Weight = as.numeric(Weight))
+```
+
+# Part 1: Understand the Data
+
+## 1: Dates
+
+```{r}
+df <- df %>%
+  mutate(date = mdy(Treatment_Date),
+         month = month(date, label = TRUE),
+         weekday = wday(date, label = TRUE))
+
+df <- df %>% filter(!is.na(date), !is.na(Weight))
+```
+
+## 2: Age
+
+```{r}
+df <- df %>%
+  mutate(Age = as.numeric(Age),
+         age = case_when(Age == 0 ~ NA_real_,
+                         Age > 200 ~ (Age - 200) / 12,
+                         TRUE ~ Age))
+
+df <- df %>%
+  mutate(age_group = cut(age, breaks = c(-Inf, 4, 14, 24, 44, 64, Inf),
+                         labels = c("0-4", "5-14", "15-24", "25-44", "45-64", "65+")))
+```
+
+## 3: Labels
+
+```{r}
+# import tables
+body_lab <- read_csv("body_part.csv", col_types = cols(.default = "c"))
+sex_lab <- read_csv("sex.csv", col_types = cols(.default = "c"))
+diag_lab <- read_csv("diagnosis.csv", col_types = cols(.default = "c"))
+disp_lab <- read_csv("disposition.csv", col_types = cols(.default = "c"))
+loc_lab <- read_csv("location.csv", col_types = cols(.default = "c"))
+# match datasets
+nrow(df)
+df <- df %>% left_join(body_lab, by = "Body_Part")
+df <- df %>% left_join(sex_lab, by = "Sex")
+df <- df %>% left_join(diag_lab, by = "Diagnosis")
+df <- df %>% left_join(disp_lab, by = "Disposition")
+df <- df %>% left_join(loc_lab, by = "Location")
+# double check rows
+nrow(df)
+# check matches
+df %>% select(Body_Part, body_part, Sex, sex, Diagnosis, diagnosis,
+              Disposition, disposition, Location, location) %>% head()
+```
+
+## 4: Hidden missing values
+
+```{r}
+df <- df %>%
+  mutate(sex = na_if(sex, "Not recorded"),
+         Race = na_if(Race, "0"),
+         location = na_if(location, "Not recorded"),
+         disposition = na_if(disposition, "Not recorded"),
+         body_part = na_if(body_part, "Not recorded"))
+```
+
+## 5: Weights
+
+```{r}
+sum(df$Weight)
+```
+
+## 6: Month
+
+```{r}
+# visits by month
+df %>% group_by(month) %>%
+  summarise(estimate = sum(Weight)) %>% arrange(desc(estimate)) %>% slice_max(estimate, n = 1)
+```
+
+## 7: Products per visit
+
+```{r}
+# 1=true
+df %>%
+  mutate(n_products = (Product_1 != "0") + (Product_2 != "0") + (Product_3 != "0")) %>%
+  count(n_products) %>% mutate(percent = 100 * n / sum(n))
+```
+
+## 2.1 
+
+Lawn mower-related ER visits
+
+## 2.2 Get Topic's Data
+
+### 8 Product codes
+
+```{r}
+products <- read_csv("products.csv", col_types = cols(.default = "c"))
+products %>% filter(str_detect(product, "mower|Mower"))
+codes <- c("1401", "1402", "1422", "1439", "1448")
+```
+
+### 9: Filter each year and combine
+
+```{r}
+# errors are fine becuase it isn't weight or dates missing
+# product_2 and product_3 include data where lawnmower is secondary or tertiarty
+d19 <- read_tsv("neiss2019.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+d20 <- read_tsv("neiss2020.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+d21 <- read_tsv("neiss2021.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+d22 <- read_tsv("neiss2022.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+d23 <- read_tsv("neiss2023.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+d24 <- read_tsv("neiss2024.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+d25 <- read_tsv("neiss2025.tsv", col_types = cols(.default = "c"), quote = "") %>%
+  rename_with(~ str_remove_all(.x, '"')) %>%
+  filter(Product_1 %in% codes | Product_2 %in% codes | Product_3 %in% codes)
+
+topic <- bind_rows(d19, d20, d21, d22, d23, d24, d25)
+head(topic)
+```
+
+### 10: Clean the data
+
+```{r}
+# same as old code for new data
+topic <- topic %>% mutate(Weight = as.numeric(Weight))
+
+topic <- topic %>%
+  mutate(date = mdy(Treatment_Date),
+         month = month(date, label = TRUE),
+         weekday = wday(date, label = TRUE))
+
+topic <- topic %>% filter(!is.na(date), !is.na(Weight))
+# fix age for months
+topic <- topic %>%
+  mutate(Age = as.numeric(Age),
+         age = case_when(Age == 0 ~ NA_real_,
+                         Age > 200 ~ (Age - 200) / 12,
+                         TRUE ~ Age))
+
+topic <- topic %>%
+  mutate(age_group = cut(age, breaks = c(-Inf, 4, 14, 24, 44, 64, Inf),
+                         labels = c("0-4", "5-14", "15-24", "25-44", "45-64", "65+")))
+
+topic <- topic %>% left_join(body_lab, by = "Body_Part")
+topic <- topic %>% left_join(sex_lab, by = "Sex")
+topic <- topic %>% left_join(diag_lab, by = "Diagnosis")
+topic <- topic %>% left_join(disp_lab, by = "Disposition")
+topic <- topic %>% left_join(loc_lab, by = "Location")
+
+topic <- topic %>%
+  mutate(sex = na_if(sex, "Not recorded"),
+         Race = na_if(Race, "0"),
+         location = na_if(location, "Not recorded"),
+         disposition = na_if(disposition, "Not recorded"),
+         body_part = na_if(body_part, "Not recorded"))
+
+topic <- topic %>%
+  mutate(year = year(date),
+         admitted = case_when(Disposition %in% c("2", "4", "5") ~ "yes",
+                              Disposition == "1" ~ "no"))
+```
+
+### 11: Check admitted cases
+
+```{r}
+sum(topic$admitted == "yes", na.rm = TRUE)
+```
+
+### 12: Save new data set
+
+```{r}
+write_rds(topic, "topic.rds")
+```
+
+## 2.3 Data Wrangling and Calculation
+
+```{r}
+topic <- read_rds("topic.rds")
+```
+
+### 13: Find national estimate 
+
+```{r}
+annual <- topic %>% group_by(year) %>%
+  summarise(cases = n(), estimate = sum(Weight))
+annual
+```
+
+### 14: Sex split
+
+```{r}
+sex_summary <- topic %>% group_by(sex) %>%
+  summarise(estimate = sum(Weight)) %>%
+  mutate(percent = 100 * estimate / sum(estimate))
+sex_summary
+```
+
+### 15: 5 most common diagnoses
+
+```{r}
+top_diag <- topic %>% group_by(diagnosis) %>%
+  summarise(estimate = sum(Weight)) %>%
+  mutate(percent = 100 * estimate / sum(estimate)) %>%
+  slice_max(estimate, n = 5)
+top_diag
+```
+
+### 16: Percentage of visits per location
+
+```{r}
+location_summary <- topic %>% group_by(location) %>%
+  summarise(estimate = sum(Weight)) %>%
+  mutate(percent = 100 * estimate / sum(estimate))
+location_summary
+```
+
+### 17: Most visits on average per month per year
+
+```{r}
+monthly <- topic %>% group_by(month) %>%
+  summarise(estimate = sum(Weight) / 7)
+monthly %>% arrange(desc(estimate))
+```
+
+### 18: Admission percentage
+
+```{r}
+rate <- topic %>% filter(!is.na(admitted)) %>%
+  summarise(percent = 100 * sum(Weight[admitted == "yes"]) / sum(Weight))
+rate
+```
+
+### 19: Summary
+
+Write your own paragraph using the results of Questions 13–18, as required by the assignment.
+
+## 2.4 Visualization
+
+### 20: Estimated visits per year
+
+```{r}
+p20 <- ggplot(annual, aes(year, estimate)) + geom_line() + geom_point() +
+  scale_y_continuous(labels=scales::comma) + scale_x_continuous(breaks=2019:2025) +
+  labs(title=('Estimated ER visits peaked in 2024'), x='Year', y='Estimated ER visits')
+p20
+```
+
+```{r}
+peak_year <- annual$year[which.max(annual$estimate)]
+
+peak_diag <- topic %>%
+  filter(year == peak_year) %>%
+  group_by(diagnosis) %>%
+  summarise(estimate = sum(Weight)) %>%
+  slice_max(estimate, n = 10)
+
+ggplot(peak_diag, aes(reorder(diagnosis, estimate), estimate)) +
+  geom_col() +
+  coord_flip() +
+  scale_y_continuous(labels = scales::comma) +
+  labs(
+    title = paste("Most common lawn mower injuries in", peak_year),
+    subtitle = "Top 10 injury diagnoses during the peak year",
+    x = "Injury diagnosis",
+    y = "Estimated ER visits"
+  )
+```
+
+```{r}
+# lumps less common together and keeps 5 most common and w = weight makes sure to national estimates rather than case count and pct is giving a percentage of the estimate divided by the total estimate
+diag_year <- topic %>%
+  mutate(diagnosis = fct_lump_n(
+    factor(replace_na(diagnosis, "Not recorded")),
+    5, w = Weight)) %>%
+  group_by(year, diagnosis) %>%
+  summarise(estimate = sum(Weight), .groups = "drop") %>%
+  group_by(year) %>%
+  mutate(pct = estimate / sum(estimate)) %>%
+  ungroup()
+
+ggplot(diag_year, aes(factor(year), estimate, fill = diagnosis)) +
+  geom_col(position = "fill") +
+  geom_text(
+    aes(label = ifelse(pct >= 0.05,
+                       scales::percent(pct, accuracy = 1),
+                       "")),
+    position = position_fill(vjust = 0.5),
+    size = 3
+  ) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Proportional breakdown of lawn mower injuries by year",
+    subtitle = "Comparing the distribution of injury diagnoses from 2019–2025",
+    x = "Year",
+    y = "Percentage of estimated ER visits",
+    fill = "Diagnosis"
+  )
+```
+
+```{r}
+peak_products <- topic %>%
+  filter(year == peak_year) %>%
+  pivot_longer(
+    cols = c(Product_1, Product_2, Product_3),
+    names_to = "product_column",
+    values_to = "Product"
+  ) %>%
+  filter(Product %in% codes) %>%
+  distinct(CPSC_Case_Number, Product, .keep_all = TRUE) %>%
+  left_join(products, by = "Product") %>%
+  group_by(product) %>%
+  summarise(estimate = sum(Weight))
+
+ggplot(peak_products, aes(reorder(product, estimate), estimate)) +
+  geom_col() +
+  coord_flip() +
+  scale_y_continuous(labels = scales::comma) +
+  labs(
+    title = paste("Lawn mower injuries by product type in", peak_year),
+    subtitle = "Estimated ER visits associated with each type of lawn mower",
+    x = "Lawn mower type",
+    y = "Estimated ER visits"
+  )
+```
+
+```{r}
+product_year <- topic %>%
+  pivot_longer(
+    cols = c(Product_1, Product_2, Product_3),
+    names_to = "product_column",
+    values_to = "Product"
+  ) %>%
+  filter(Product %in% codes) %>%
+  distinct(year, CPSC_Case_Number, Product, .keep_all = TRUE) %>%
+  left_join(products, by = "Product") %>%
+  group_by(year, product) %>%
+  summarise(estimate = sum(Weight), .groups = "drop") %>%
+  group_by(year) %>%
+  mutate(pct = estimate / sum(estimate)) %>%
+  ungroup()
+
+ggplot(product_year, aes(factor(year), estimate, fill = product)) +
+  geom_col(position = "fill") +
+  geom_text(
+    aes(label = ifelse(pct >= 0.05,
+                       scales::percent(pct, accuracy = 1),
+                       "")),
+    position = position_fill(vjust = 0.5),
+    size = 3
+  ) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Proportional breakdown of lawn mower types by year",
+    subtitle = "Comparing the distribution of products associated with injuries",
+    x = "Year",
+    y = "Percentage of estimated product involvements",
+    fill = "Lawn mower type"
+  )
+```
+
+
+### 21: Average visit estimate per month
+
+```{r}
+p21 <- ggplot(monthly, aes(month, estimate)) + geom_col() + scale_y_continuous(labels=scales::comma) +
+  labs(title=('July has the highest monthly average'), x='Month', y='Average annual estimated ER visits')
+p21
+```
+
+### 22: Age distribution
+
+```{r}
+ages <- topic %>% filter(sex %in% c('Male','Female'), !is.na(age))
+peak_age <- ages %>% mutate(bin=5*floor(age/5)) %>% group_by(bin) %>% summarise(estimate=sum(Weight)) %>% slice_max(estimate,n=1,with_ties=FALSE)
+p22 <- ggplot(ages, aes(age, weight=Weight)) + geom_histogram(binwidth=5, boundary=0) + facet_wrap(~sex,ncol=1) + scale_y_continuous(labels=scales::comma) +
+  labs(title=('Ages 65-70 lead overall among recorded sexes'), x='Age (years)', y='Estimated ER visits')
+p22
+```
+
+### 23: Age group by body part
+
+```{r}
+heat <- topic %>% filter(!is.na(age_group)) %>% mutate(body_part=replace_na(body_part,'Not recorded')) %>%
+  group_by(age_group,body_part) %>% summarise(estimate=sum(Weight),.groups='drop_last') %>% mutate(percent=100*estimate/sum(estimate)) %>% ungroup()
+peak_heat <- slice_max(heat,percent,n=1,with_ties=FALSE)
+p23 <- ggplot(heat,aes(age_group,body_part,fill=percent)) + geom_tile() + scale_fill_viridis_c() +
+  labs(title=('Finger has the largest percentage within age share 15-24'), x='Age group',y='Body part',fill='Percent')
+p23
+```
+
+### 24: Diagnosis by age group
+
+```{r}
+diag_age <- topic %>%
+  filter(!is.na(age_group)) %>%
+  mutate(diagnosis = fct_lump_n(
+    factor(replace_na(diagnosis, "Not recorded")), 
+    5, w = Weight)) %>%
+  group_by(age_group, diagnosis) %>%
+  summarise(estimate = sum(Weight), .groups = "drop") %>%
+  group_by(age_group) %>%
+  mutate(pct = estimate / sum(estimate)) %>%
+  ungroup()
+
+p24 <- ggplot(diag_age, aes(age_group, estimate, fill = diagnosis)) +
+  geom_col(position = "fill") +
+  geom_text(
+    aes(label = ifelse(pct >= 0.05,
+                       scales::percent(pct, accuracy = 1),
+                       "")),
+    position = position_fill(vjust = 0.5),
+    size = 3,
+    color = "black"
+  ) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Lawn mower injury diagnoses vary by age group",
+    subtitle = "Lacerations account for a larger share among younger patients",
+    x = "Age group",
+    y = "Percentage of estimated ER visits",
+    fill = "Diagnosis"
+  )
+
+p24
+```
+
+### Question 25: Admission by age and sex
+
+```{r}
+adm_age <- topic %>% filter(!is.na(admitted),!is.na(age_group),sex %in% c('Male','Female')) %>% group_by(age_group,sex) %>%
+  summarise(percent=100*sum(Weight[admitted=='yes'])/sum(Weight),.groups='drop')
+peak_adm <- slice_max(adm_age,percent,n=1,with_ties=FALSE)
+p25 <- ggplot(adm_age,aes(age_group,percent,fill=sex)) + geom_col(position='dodge') +
+  labs(title=('Females ages 0-4 have the highest admission share'),x='Age group',y='Admission percentage',fill='Sex')
+p25
+```
+
+### 26: Location by sex
+
+```{r}
+loc_sex <- topic %>% filter(sex %in% c('Male','Female')) %>% mutate(location=replace_na(location,'Not recorded')) %>% group_by(sex,location) %>% summarise(estimate=sum(Weight),.groups='drop')
+peak_loc <- slice_max(loc_sex,estimate,n=1,with_ties=FALSE)
+p26 <- ggplot(loc_sex,aes(estimate,reorder(location,estimate))) + geom_col() + facet_wrap(~sex) + scale_x_continuous(labels=scales::comma) +
+  labs(title=('Home leads the location-by-sex counts'),x='Estimated ER visits',y='Location')
+p26
+```
+
+### 27: Other products
+
+```{r}
+topic_long <- topic %>% pivot_longer(c(Product_1,Product_2,Product_3),names_to='slot',values_to='Product') %>%
+  filter(!is.na(Product),Product!='0',!Product %in% codes) %>% left_join(products,by='Product')
+other <- topic_long %>% group_by(product) %>% summarise(estimate=sum(Weight),.groups='drop') %>% slice_max(estimate,n=10,with_ties=FALSE)
+p27 <- ggplot(other,aes(estimate,reorder(product,estimate))) + geom_col() + scale_x_continuous(labels=scales::comma) +
+  labs(title=('Footwear leads other products'),x='Estimated ER visits',y='Other product')
+p27
+```

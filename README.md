@@ -31,3 +31,5 @@
 
 [Dashboard 1](Question 1.html)
 [Dashboard 2](q2_static.html)
+
+[Final](final_project_lawn_mowers)
